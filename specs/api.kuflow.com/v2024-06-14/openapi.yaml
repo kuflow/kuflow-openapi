@@ -48,6 +48,9 @@ info:
       linked yet has a URI of its own, `ku:storage-staging/{id}`.
     * `kuflow-file:` values are document references: they wrap a `ku:` document URI together with its
       metadata using the format `kuflow-file:uri=<ku-uri>;type=<media-type>;size=<bytes>;name=<file-name>;`.
+      A document deleted by the document retention of its process definition keeps its reference in the value,
+      with one more key, `deleted-at=<date-time>` (ISO 8601): its content is gone and downloading it answers `404`.
+      Clients must ignore the keys they do not know.
 
     Operations that receive a document URI accept both the full `kuflow-file:` reference and the inner
     `ku:` document URI.
@@ -2165,7 +2168,8 @@ paths:
         by the upload operations and a plain `ku:` document uri.
 
         The credentials must be able to read the resource that owns the document; a document outside
-        their reach, or a uri that does not resolve to a document, answers `404`.
+        their reach, or a uri that does not resolve to a document, answers `404`. So does a document deleted by the
+        document retention of its process definition: its `kuflow-file:` reference carries `deleted-at`.
       operationId: downloadDocument
       tags:
         - apiRestExternalV20240614Documents
@@ -3219,6 +3223,14 @@ components:
               type: boolean
             idSequentialSupport:
               type: boolean
+            documentRetentionDays:
+              description: |
+                The days the documents of its finished processes are kept, counted from when a process is closed (no
+                task left open and no action running). Then their content is deleted: the processes, their values and
+                their history stay, and each reference gets `deleted-at`. Absent, the documents are kept for ever.
+              type: integer
+              format: int32
+              minimum: 1
             startAvailableDate:
               type: string
               format: date-time
