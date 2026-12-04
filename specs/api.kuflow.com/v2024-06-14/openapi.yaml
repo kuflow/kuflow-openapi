@@ -116,6 +116,12 @@ tags:
       description: Find out more about our process item model.
       url: "https://docs.kuflow.com"
     x-displayName: Process Item
+  - name: application
+    description: Operations about applications and their business artifact definitions.
+    externalDocs:
+      description: Find out more about our business artifact model.
+      url: "https://docs.kuflow.com"
+    x-displayName: Application
   - name: businessArtifact
     description: Operations about business artifacts.
     externalDocs:
@@ -168,6 +174,7 @@ x-tagGroups:
       - processDefinition
       - process
       - processItem
+      - application
       - businessArtifact
       - document
       - worker
@@ -1529,6 +1536,105 @@ paths:
         default:
           $ref: "#/components/responses/DefaultError"
 
+  /applications:
+    get:
+      summary: Find the Applications that the credentials administer
+      description: |
+        List the live Applications that the credentials used can update. Archived ones are not listed.
+
+        Available sort query values: name, code
+      operationId: findApplications
+      tags:
+        - apiRestExternalV20240614Applications
+        - application
+      parameters:
+        - $ref: "#/components/parameters/SizeQueryParam"
+        - $ref: "#/components/parameters/PageQueryParam"
+        - $ref: "#/components/parameters/SortQueryParam"
+        - $ref: "#/components/parameters/TenantIdQueryParam"
+        - $ref: "#/components/parameters/ApplicationCodeQueryParam"
+      responses:
+        "200":
+          description: Applications found paginated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationPage"
+        default:
+          $ref: "#/components/responses/DefaultError"
+
+  /applications/{id}:
+    get:
+      summary: Get an Application by ID
+      description: |
+        Returns the whole Application when the credentials used can update it: its live business artifact definitions,
+        in their order, each one with its form, its actions, its default filter and sort, and its permissions; and the
+        permissions of the Application. An archived one is not found.
+      operationId: retrieveApplication
+      tags:
+        - apiRestExternalV20240614Applications
+        - application
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+      responses:
+        "200":
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+        default:
+          $ref: "#/components/responses/DefaultError"
+    put:
+      summary: Update an Application
+      description: |
+        Replaces the Application with the one given, whole, as `GET` returns it, when the credentials used can update
+        it. Its `revision` has to be the one that the Application has now: otherwise the answer is a conflict (409),
+        because it changed after it was read. One equal to the one that the Application has changes nothing and is
+        not a conflict, whatever its revision.
+
+        Strict, and all or nothing: a property that is not known, a value that is not valid or a change outside what
+        can be changed yet is a bad request (400) with one error for each, whose location is the JSON Pointer of the
+        change in the Application given, and nothing is applied.
+
+        An Application has no draft: every change applies at once, for everyone who uses it. What can be changed yet:
+        - Its business artifact definitions (`businessArtifactDefinitions`): add them or change them. They are matched
+          by their `id`, and a new one comes with a new UUID that the client gives, at the end of the list.
+        - Of a business artifact definition, its form (its `valueDefinition`, but its `type`), its name, description
+          and icon, its actions (`actionDefinitions`), and its default filter and sort.
+        - Of the Application, its name, description and icon.
+
+        Codes, `encrypted`, permissions (`rbacEntries`) and the order of the business artifact definitions do not
+        change. A new business artifact definition has no permissions. One that is left out is a bad request: nothing
+        is archived. The business artifacts that exist are not changed: they are checked against a changed form the
+        next time they are saved.
+
+        With `dryRun`, nothing is applied, and the answer is the Application as it would be.
+      operationId: updateApplication
+      tags:
+        - apiRestExternalV20240614Applications
+        - application
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+        - $ref: "#/components/parameters/DryRunQueryParam"
+      requestBody:
+        description: The whole Application, as it has to be.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Application"
+        x-ms-requestBody-name: application
+      responses:
+        "200":
+          description: The Application updated, or as it would be with `dryRun`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+        default:
+          $ref: "#/components/responses/DefaultError"
+
   /business-artifacts:
     get:
       summary: Find all accessible Business Artifacts
@@ -2510,6 +2616,19 @@ components:
       schema:
         type: string
         format: uuid
+      x-ms-parameter-location: method
+
+    ApplicationCodeQueryParam:
+      name: applicationCode
+      description: Filter by application codes.
+      in: query
+      required: false
+      schema:
+        type: array
+        items:
+          type: string
+      style: form
+      explode: true
       x-ms-parameter-location: method
 
     DryRunQueryParam:
@@ -4260,6 +4379,352 @@ components:
         - INFO
         - WARN
         - ERROR
+
+    ApplicationPage:
+      allOf:
+        - $ref: "#/components/schemas/Page"
+        - type: object
+          properties:
+            content:
+              type: array
+              items:
+                $ref: "#/components/schemas/ApplicationPageItem"
+          required:
+            - content
+
+    ApplicationPageItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        tenantId:
+          type: string
+          format: uuid
+      required:
+        - id
+        - code
+        - name
+        - tenantId
+
+    Application:
+      description: |
+        A whole Application: the business artifact definitions that it groups, live and in their order, and the
+        permissions of each one and of the Application. Its parts refer to each other by code: a business artifact
+        definition that an action creates.
+      allOf:
+        - $ref: "#/components/schemas/AbstractAudited"
+        - type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            code:
+              type: string
+            name:
+              type: string
+            description:
+              type: string
+            icon:
+              type: string
+            encrypted:
+              description: |
+                Whether the Application is confidential: its business artifacts are encrypted with its own key.
+              type: boolean
+            tenantId:
+              type: string
+              format: uuid
+            revision:
+              description: |
+                A hash of the whole Application. Any change in it gives another one, including a change in its
+                permissions or in one of its business artifact definitions.
+              type: string
+            rbacEntries:
+              type: array
+              items:
+                $ref: "#/components/schemas/ApplicationRbacEntry"
+            businessArtifactDefinitions:
+              description: Its live business artifact definitions, in their order.
+              type: array
+              items:
+                $ref: "#/components/schemas/BusinessArtifactDefinition"
+          required:
+            - id
+            - code
+            - name
+            - tenantId
+            - revision
+            - rbacEntries
+            - businessArtifactDefinitions
+
+    ApplicationRbacEntry:
+      description: |
+        The assignment of a role of an Application, or of one of its business artifact definitions, to a principal.
+      type: object
+      properties:
+        role:
+          description: The code of the role.
+          type: string
+        principalType:
+          $ref: "#/components/schemas/ApplicationRbacPrincipalType"
+        principalId:
+          description: The id of the principal, also when it no longer exists.
+          type: string
+          format: uuid
+        groupCode:
+          description: With a GROUP principal that exists.
+          type: string
+        apiKeyCode:
+          description: With an API_KEY principal that exists.
+          type: string
+        tenantUserEmail:
+          description: With a TENANT_USER principal that exists.
+          type: string
+        expression:
+          description: With an EXPRESSION principal.
+          type: string
+      required:
+        - role
+
+    ApplicationRbacPrincipalType:
+      type: string
+      enum:
+        - TENANT_USER
+        - GROUP
+        - API_KEY
+        - EXPRESSION
+
+    BusinessArtifactDefinition:
+      description: |
+        A business artifact definition of an Application: the form of the value of its business artifacts, the
+        actions that their users can run, and how they are listed by default.
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        icon:
+          type: string
+        valueDefinition:
+          $ref: "#/components/schemas/BusinessArtifactDefinitionJsonDefinition"
+        actionDefinitions:
+          type: array
+          items:
+            $ref: "#/components/schemas/BusinessArtifactDefinitionActionDefinition"
+        defaultFilter:
+          description: The criteria that its business artifacts are listed with by default.
+          type: array
+          items:
+            $ref: "#/components/schemas/BusinessArtifactDefinitionFilterCriterion"
+        defaultSort:
+          $ref: "#/components/schemas/BusinessArtifactDefinitionSort"
+        rbacEntries:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApplicationRbacEntry"
+      required:
+        - id
+        - code
+        - name
+        - description
+        - valueDefinition
+        - actionDefinitions
+        - defaultFilter
+        - rbacEntries
+
+    BusinessArtifactDefinitionJsonDefinition:
+      description: A form, with its parts as JSON.
+      type: object
+      properties:
+        type:
+          $ref: "#/components/schemas/BusinessArtifactDefinitionFormType"
+        schema:
+          type: object
+          additionalProperties: true
+        uiSchema:
+          type: object
+          additionalProperties: true
+        sampleData:
+          type: object
+          additionalProperties: true
+        i18n:
+          type: object
+          additionalProperties: true
+        template:
+          description: A Handlebars template.
+          type: string
+      required:
+        - type
+        - schema
+
+    BusinessArtifactDefinitionFormType:
+      type: string
+      enum:
+        - FORMIO
+        - JSON_FORMS
+
+    BusinessArtifactDefinitionActionDefinition:
+      description: |
+        An action that the users of a business artifact can run. The populated sub-field (`downloadable`,
+        `startWorkflow`, `startProcess`, `createBusinessArtifact`) is dictated by `type`.
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/BusinessArtifactActionType"
+        code:
+          type: string
+        name:
+          type: string
+        requireConfirmation:
+          type: boolean
+        confirmationDescription:
+          type: string
+        executionType:
+          $ref: "#/components/schemas/BusinessArtifactDefinitionActionExecutionType"
+        batchExecutionMode:
+          $ref: "#/components/schemas/BusinessArtifactDefinitionActionBatchExecutionMode"
+        availabilityExpression:
+          description: A jq expression over the business artifact that says when the action is available.
+          type: string
+        icon:
+          type: string
+        roles:
+          description: The roles that can run it.
+          type: array
+          items:
+            type: string
+        downloadable:
+          $ref: "#/components/schemas/BusinessArtifactDefinitionActionDefinitionWorkflow"
+        startWorkflow:
+          $ref: "#/components/schemas/BusinessArtifactDefinitionActionDefinitionWorkflow"
+        startProcess:
+          $ref: "#/components/schemas/BusinessArtifactDefinitionActionDefinitionStartProcess"
+        createBusinessArtifact:
+          $ref: "#/components/schemas/BusinessArtifactDefinitionActionDefinitionCreateBusinessArtifact"
+      required:
+        - id
+        - type
+        - code
+        - name
+        - executionType
+        - batchExecutionMode
+        - roles
+
+    BusinessArtifactDefinitionActionExecutionType:
+      description: |
+        How an action runs: INDIVIDUAL on one business artifact, BATCH on several at once, and GENERIC on none.
+      type: string
+      enum:
+        - INDIVIDUAL
+        - BATCH
+        - GENERIC
+
+    BusinessArtifactDefinitionActionBatchExecutionMode:
+      description: |
+        How a BATCH action runs: PER_ARTIFACT, once for each business artifact, or BULK, once for all.
+      type: string
+      enum:
+        - PER_ARTIFACT
+        - BULK
+
+    BusinessArtifactDefinitionActionDefinitionWorkflow:
+      description: The workflow that an action of type DOWNLOADABLE or START_WORKFLOW starts, and the form of its input.
+      type: object
+      properties:
+        taskQueue:
+          type: string
+        workflowType:
+          type: string
+        inputDefinition:
+          $ref: "#/components/schemas/BusinessArtifactDefinitionJsonDefinition"
+
+    BusinessArtifactDefinitionActionDefinitionStartProcess:
+      type: object
+      properties:
+        processDefinitionId:
+          description: The Process Definition of the process that the action starts.
+          type: string
+          format: uuid
+        processDefinitionCode:
+          description: Its code, while it exists.
+          type: string
+        metadataExpression:
+          description: A jq expression over the business artifact that gives the metadata of the process.
+          type: string
+      required:
+        - processDefinitionId
+
+    BusinessArtifactDefinitionActionDefinitionCreateBusinessArtifact:
+      type: object
+      properties:
+        businessArtifactDefinitionCode:
+          description: The code of the business artifact definition, of the same Application, that the action creates.
+          type: string
+        dataExpression:
+          description: A jq expression over the business artifact that gives the value of the one that it creates.
+          type: string
+      required:
+        - businessArtifactDefinitionCode
+
+    BusinessArtifactDefinitionFilterCriterion:
+      type: object
+      properties:
+        code:
+          description: What it filters by, as the search of business artifacts names it.
+          type: string
+        operation:
+          $ref: "#/components/schemas/BusinessArtifactDefinitionFilterOperation"
+        values:
+          type: array
+          items:
+            type: string
+      required:
+        - code
+        - operation
+        - values
+
+    BusinessArtifactDefinitionFilterOperation:
+      type: string
+      enum:
+        - EQUAL
+        - LESS_THAN_OR_EQUAL_TO
+        - GREATER_THAN_OR_EQUAL_TO
+        - BETWEEN
+        - CONTAINS
+        - IN
+
+    BusinessArtifactDefinitionSort:
+      description: How its business artifacts are sorted by default.
+      type: object
+      properties:
+        code:
+          description: |
+            What they are sorted by: createdDate, lastModifiedDate, or value.<code> for a field of its form.
+          type: string
+        direction:
+          $ref: "#/components/schemas/BusinessArtifactDefinitionSortDirection"
+      required:
+        - code
+        - direction
+
+    BusinessArtifactDefinitionSortDirection:
+      type: string
+      enum:
+        - ASC
+        - DESC
 
     BusinessArtifactPage:
       allOf:
