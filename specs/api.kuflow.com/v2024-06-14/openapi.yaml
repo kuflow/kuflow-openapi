@@ -4463,8 +4463,7 @@ components:
 
     ApplicationRbacEntry:
       description: |
-        The assignment of a role of an Application, or of one of its business artifact definitions, to a principal. A
-        role with no principal comes once, without principalType.
+        The assignment of a role of an Application, or of one of its business artifact definitions, to a principal.
       type: object
       properties:
         role:
