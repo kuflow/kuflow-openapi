@@ -1651,6 +1651,7 @@ paths:
         - $ref: "#/components/parameters/PageQueryParam"
         - $ref: "#/components/parameters/SortQueryParam"
         - $ref: "#/components/parameters/TenantIdQueryParam"
+        - $ref: "#/components/parameters/ApplicationCodeQueryParam"
         - name: businessArtifactDefinitionId
           description: Filter by an array of business artifact definition ids.
           in: query
@@ -1662,7 +1663,9 @@ paths:
           style: form
           explode: true
         - name: businessArtifactDefinitionCode
-          description: Filter by an array of business artifact definition codes.
+          description: |
+            Filter by an array of business artifact definition codes. A code is only unique in its application: with
+            `applicationCode`, only the definitions of those applications match.
           in: query
           schema:
             type: array
@@ -1676,6 +1679,10 @@ paths:
             `fieldCode operation value1 value2...` (space-separated).
 
             Supported operations: `eq`, `le`, `ge`, `between`, `contains`, `in`.
+
+            It needs exactly one Business Artifact Definition: one `businessArtifactDefinitionId`, or one
+            `businessArtifactDefinitionCode` that names only one definition. When several applications use that code,
+            `applicationCode` says which.
           in: query
           schema:
             type: array
@@ -1695,8 +1702,8 @@ paths:
             deleted Business Artifacts are returned with their `deletedAt` and `deletedBy` fields set. They are only
             returned when the request identifies exactly one Business Artifact Definition — by exactly one 
             `businessArtifactDefinitionId`, or by exactly one `businessArtifactDefinitionCode` together with exactly one
-            `tenantId` (codes are unique per tenant) — and the credentials can archive or supervise its Business
-            Artifacts; otherwise they are silently left out.
+            `tenantId` and exactly one `applicationCode` (a code is only unique in its application) — and the
+            credentials can archive or supervise its Business Artifacts; otherwise they are silently left out.
           in: query
           schema:
             $ref: "#/components/schemas/DeletedQueryParam"
@@ -4755,17 +4762,21 @@ components:
               description: Tenant ID.
               type: string
               format: uuid
+            applicationRef:
+              $ref: "#/components/schemas/ApplicationRef"
             businessArtifactDefinitionRef:
               $ref: "#/components/schemas/BusinessArtifactDefinitionRef"
           required:
             - id
             - tenantId
+            - applicationRef
             - businessArtifactDefinitionRef
 
     BusinessArtifactCreateParams:
       description: |
-        Params to create a Business Artifact. Either `businessArtifactDefinitionId` or
-        `businessArtifactDefinitionCode` (with `tenantId`) must be provided.
+        Params to create a Business Artifact. Either `businessArtifactDefinitionId`, or `businessArtifactDefinitionCode`
+        with `tenantId` and `applicationCode`, must be provided: a code is only unique in its application, and it is
+        looked up in that one. With `businessArtifactDefinitionId`, the other three are ignored.
       type: object
       properties:
         id:
@@ -4777,6 +4788,9 @@ components:
         tenantId:
           type: string
           format: uuid
+        applicationCode:
+          description: The code of the application of the Business Artifact Definition.
+          type: string
         businessArtifactDefinitionCode:
           type: string
         data:
@@ -4786,6 +4800,7 @@ components:
             - businessArtifactDefinitionId
         - required:
             - tenantId
+            - applicationCode
             - businessArtifactDefinitionCode
 
     BusinessArtifactDataUpdateParams:
@@ -4813,6 +4828,8 @@ components:
               description: Tenant ID.
               type: string
               format: uuid
+            applicationRef:
+              $ref: "#/components/schemas/ApplicationRef"
             businessArtifactDefinitionRef:
               $ref: "#/components/schemas/BusinessArtifactDefinitionRef"
             data:
@@ -4820,6 +4837,7 @@ components:
           required:
             - id
             - tenantId
+            - applicationRef
             - businessArtifactDefinitionRef
 
     BusinessArtifactAction:
@@ -5058,9 +5076,10 @@ components:
 
     BusinessArtifactFeedItemCreateParams:
       description: |
-        Params to create a Business Artifact Feed Item. Either `businessArtifactDefinitionId` or
-        `businessArtifactDefinitionCode` (with `tenantId`) must be provided. The populated sub-field (`thread`,
-        `message`) is dictated by `type`.
+        Params to create a Business Artifact Feed Item. Either `businessArtifactDefinitionId`, or
+        `businessArtifactDefinitionCode` with `tenantId` and `applicationCode`, must be provided: a code is only unique
+        in its application, and it is looked up in that one. With `businessArtifactDefinitionId`, the other three are
+        ignored. The populated sub-field (`thread`, `message`) is dictated by `type`.
       type: object
       properties:
         id:
@@ -5074,6 +5093,9 @@ components:
         businessArtifactDefinitionId:
           type: string
           format: uuid
+        applicationCode:
+          description: The code of the application of the Business Artifact Definition.
+          type: string
         businessArtifactDefinitionCode:
           type: string
         businessArtifactFeedItemThreadId:
@@ -5154,6 +5176,8 @@ components:
               description: Tenant ID.
               type: string
               format: uuid
+            applicationRef:
+              $ref: "#/components/schemas/ApplicationRef"
             businessArtifactDefinitionRef:
               $ref: "#/components/schemas/BusinessArtifactDefinitionRef"
             businessArtifactFeedItemThreadId:
@@ -5180,6 +5204,7 @@ components:
             - id
             - type
             - tenantId
+            - applicationRef
             - businessArtifactDefinitionRef
 
     BusinessArtifactFeedItemThread:
@@ -5298,6 +5323,18 @@ components:
       required:
         - id
         - version
+        - code
+
+    ApplicationRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+      required:
+        - id
         - code
 
     BusinessArtifactDefinitionRef:
