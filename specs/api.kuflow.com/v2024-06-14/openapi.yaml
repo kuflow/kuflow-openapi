@@ -4762,11 +4762,14 @@ components:
               description: Tenant ID.
               type: string
               format: uuid
+            applicationRef:
+              $ref: "#/components/schemas/ApplicationRef"
             businessArtifactDefinitionRef:
               $ref: "#/components/schemas/BusinessArtifactDefinitionRef"
           required:
             - id
             - tenantId
+            - applicationRef
             - businessArtifactDefinitionRef
 
     BusinessArtifactCreateParams:
@@ -4825,6 +4828,8 @@ components:
               description: Tenant ID.
               type: string
               format: uuid
+            applicationRef:
+              $ref: "#/components/schemas/ApplicationRef"
             businessArtifactDefinitionRef:
               $ref: "#/components/schemas/BusinessArtifactDefinitionRef"
             data:
@@ -4832,6 +4837,7 @@ components:
           required:
             - id
             - tenantId
+            - applicationRef
             - businessArtifactDefinitionRef
 
     BusinessArtifactAction:
@@ -5170,6 +5176,8 @@ components:
               description: Tenant ID.
               type: string
               format: uuid
+            applicationRef:
+              $ref: "#/components/schemas/ApplicationRef"
             businessArtifactDefinitionRef:
               $ref: "#/components/schemas/BusinessArtifactDefinitionRef"
             businessArtifactFeedItemThreadId:
@@ -5196,6 +5204,7 @@ components:
             - id
             - type
             - tenantId
+            - applicationRef
             - businessArtifactDefinitionRef
 
     BusinessArtifactFeedItemThread:
@@ -5314,6 +5323,18 @@ components:
       required:
         - id
         - version
+        - code
+
+    ApplicationRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+      required:
+        - id
         - code
 
     BusinessArtifactDefinitionRef:
