@@ -524,7 +524,7 @@ paths:
       description: |
         List all the Processes that have been created and the credentials has access.
 
-        Available sort query values: id, createdAt, lastModifiedAt
+        Available sort query values: createdAt, lastModifiedAt
       operationId: findProcesses
       tags:
         - apiRestExternalV20240614Processes
@@ -1110,7 +1110,7 @@ paths:
       description: |
         List all Process Items that have been created and the credentials has access.
 
-        Available sort query values: id, createdAt, lastModifiedAt, claimedAt, completedAt, cancelledAt
+        Available sort query values: createdAt, lastModifiedAt
       operationId: findProcessItems
       tags:
         - apiRestExternalV20240614ProcessItems
@@ -3794,7 +3794,7 @@ components:
             - id
             - state
             - processDefinitionRef
-            - initiator
+            - initiatorId
             - tenantId
 
     ProcessCreateParams:
@@ -3899,8 +3899,8 @@ components:
           required:
             - id
             - state
-            - processDefinition
-            - initiator
+            - processDefinitionRef
+            - initiatorId
             - tenantId
 
     ProcessRelated:
@@ -4336,7 +4336,6 @@ components:
             $ref: "#/components/schemas/ProcessItemTaskLog"
       required:
         - state
-        - taskDefinition
 
     ProcessItemMessage:
       type: object
