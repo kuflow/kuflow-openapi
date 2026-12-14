@@ -483,10 +483,8 @@ paths:
           remove or change them. They are matched by their `id`, and a new one comes with a new UUID that the client
           gives.
         - Of a form, its content (its `jsonDefinition`, but its `type`). Of a task, what it does (its `task`).
-        - The name of a form, and the name, description and notifications of a task or thread, while only the draft
-          has it: in a published version they would change at once.
-        - The hooks of a task (its `hooks`), at once in every version: they belong to the task, not to a version, so
-          a change of them alone does not start a draft.
+        - The name of a form, the name, description and notifications of a task or thread, and the hooks of a task,
+          while only the draft has it: in a published version they would change at once.
 
         Codes, types and permissions (`rbacEntries`) do not change. A new task or thread has no permissions, and it
         needs a `description`, as every one has it. Removing what another part names (the form of a task, the form of
@@ -3774,7 +3772,8 @@ components:
       description: |
         Activities of a worker of the organization that a task calls at a given moment, and waits for. Only a task has
         them. They belong to the task, not to a version of the Process Definition: every version has the same ones, and
-        a change applies at once to every version, processes already started included.
+        processes already started call them as they are now. So `updateProcessDefinition` changes them only while the
+        draft is the only version that has the task.
 
         `processItemTaskPreComplete` is called when the task is completed, before it is, whoever completes it: a user,
         an application or a robot. The activity receives:
